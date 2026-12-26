@@ -1,0 +1,15 @@
+.*
+!.gitignore
+!.dockerignore
+__pycache__/
+*.pyc
+*.log
+*.dump
+*.sql
+*.sqlite*
+*.bak
+*.pem
+*.key
+*.zip
+media/
+staticfiles/

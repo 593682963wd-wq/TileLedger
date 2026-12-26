@@ -1,0 +1,24 @@
+<section class="estimate">
+  <form class="estimate-form" method="get">
+    <h2>铺贴规格</h2>
+    {% for field in estimator %}
+      <div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}{{ field.errors }}</div>
+    {% endfor %}
+    <button type="submit" class="primary">计算用量</button>
+  </form>
+  {% if estimate %}
+  <section class="estimate-result" aria-label="用量结果">
+    <div class="pattern" aria-hidden="true"></div>
+    <h2>整箱备货</h2>
+    <div class="box-count">{{ estimate.whole.boxes }} <span>箱</span></div>
+    <p>共 {{ estimate.whole.quantity }} 片 · 可铺 {{ estimate.coverage }} m²</p>
+    <dl>
+      <div><dt>单片面积</dt><dd>{{ estimate.area }} m²</dd></div>
+      <div><dt>按片购买</dt><dd>{{ estimate.loose.quantity }} 片</dd></div>
+      <div><dt>拆箱数量</dt><dd>{{ estimate.loose.boxes }} 箱 + {{ estimate.loose.pieces }} 片</dd></div>
+      <div><dt>整箱多出</dt><dd>{{ estimate.extra }} 片</dd></div>
+    </dl>
+  </section>
+  {% else %}<p role="alert" class="warning">请检查标红的规格后重新计算。</p>{% endif %}
+</section>

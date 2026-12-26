@@ -1,0 +1,27 @@
+{% if chart.compact %}<div class="chart-grid compact-charts">{% else %}<div class="chart-grid">{% endif %}
+  <section class="chart-card{% if chart.compact %} chart-preview{% endif %}" aria-label="卖出和收款变化"{% if not chart.compact %} data-trend{% endif %}>
+    <div class="section-heading"><h2>{% if chart.compact %}{% if chart.scope_label == '本人' %}我近7天的变化{% else %}近7天变化{% endif %}{% else %}每天卖出、收款{% endif %}</h2>{% if chart.compact %}<a href="{{ full_report_url }}">{{ full_report_label }} <span aria-hidden="true">›</span></a>{% else %}<span class="chart-unit">金额：元 · {{ chart.scope_label }}</span>{% endif %}</div>
+    {% if chart.trend.status == 'ready' %}
+    <div class="chart-legend"><span><i class="sales-key" aria-hidden="true"></i>卖出（减退货）</span><span><i class="receipts-key" aria-hidden="true"></i>收款（减退款）</span>{% if chart.compact %}<small>元</small>{% endif %}</div>
+    {% if not chart.compact %}<p class="chart-dates">{{ chart.start }} 至 {{ chart.end }}</p>{% endif %}
+    <svg class="trend-chart" viewBox="0 0 360 {{ chart.height }}" role="img" aria-label="{{ chart.start }}至{{ chart.end }}每天卖出和收款，单位元，精确金额可在下方查看">
+      <title>每天卖出（减退货）、收款（减退款），金额单位元</title>
+      {% for tick in chart.ticks %}<line x1="44" x2="350" y1="{{ tick.y }}" y2="{{ tick.y }}" class="chart-gridline"/><text x="39" y="{{ tick.y }}" text-anchor="end" dominant-baseline="middle" class="chart-axis">{{ tick.label }}</text>{% endfor %}
+      <line x1="{% if chart.compact %}8{% else %}44{% endif %}" x2="350" y1="{{ chart.zero_y }}" y2="{{ chart.zero_y }}" class="chart-zero"/>
+      {% for day in chart.chart_days %}<g data-day="{{ day.date }}"{% if forloop.last %} class="selected-day"{% endif %}><title>{{ day.date }}：卖出{{ day.sales }}元，收款{{ day.receipts }}元；{% if day.has_events %}当天有登记{% else %}当天没登记{% endif %}</title>{% for bar in day.bars %}<rect x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}" class="chart-bar {{ bar.series }}"/>{% endfor %}{% if day.show_label %}<text x="{{ day.x }}" y="{{ day.label_y }}" text-anchor="middle" class="chart-axis">{{ day.label }}</text>{% endif %}</g>{% endfor %}
+    </svg>
+    {% if not chart.compact %}
+    <div class="chart-readout no-print"><label for="chart-day">看哪一天<select id="chart-day" data-chart-select>{% for day in chart.chart_days %}<option value="{{ day.date }}" data-sales="{{ day.sales }}" data-receipts="{{ day.receipts }}" data-recorded="{% if day.has_events %}有{% else %}无{% endif %}"{% if forloop.last %} selected{% endif %}>{{ day.date }}</option>{% endfor %}</select></label><p data-chart-readout aria-live="polite">{{ chart.selected_day.date }}：卖出 {{ chart.selected_day.sales }} 元 · 收款 {{ chart.selected_day.receipts }} 元{% if not chart.selected_day.has_events %}（当天没登记）{% endif %}</p></div>
+    {% endif %}
+    <p class="chart-explain">{% if chart.recorded_days == 0 %}这段时间还没登记销售或收款。{% elif chart.recorded_days == 1 %}目前只登记了1天，积累几天后再看走势。{% else %}这段时间有{{ chart.recorded_days }}天登记了销售或收款。{% endif %}没登记的日期显示0。</p>
+    {% if not chart.compact %}<p class="chart-explain">只发货还不算卖出，签收后才记销售；收款也可能是预付款。退货或退款较多时会显示负数。</p>
+    <details class="chart-table"><summary>看每天的数字</summary><div class="table-scroll"><table><caption>每天卖出与收款（元） · {{ chart.start }} 至 {{ chart.end }}</caption><thead><tr><th scope="col">日期</th><th scope="col">卖出</th><th scope="col">收款</th><th scope="col">登记</th></tr></thead><tbody>{% for day in chart.chart_days %}<tr><th scope="row">{{ day.date }}</th><td>{{ day.sales }}</td><td>{{ day.receipts }}</td><td>{% if day.has_events %}有{% else %}无{% endif %}</td></tr>{% endfor %}</tbody><tfoot><tr><th scope="row">合计</th><td>{{ chart.trend.totals.sales }}</td><td>{{ chart.trend.totals.receipts }}</td><td>元</td></tr></tfoot></table></div></details>{% endif %}
+    {% else %}<p class="chart-unavailable">{{ chart.trend.message }}</p>{% endif %}
+  </section>
+  {% if not chart.compact and chart.inventory.status == 'ready' %}
+  <section class="chart-card stock-chart" aria-label="现在的瓷砖库存统计"><div class="section-heading"><h2>现在的瓷砖库存</h2><span class="chart-unit">单位：片</span></div><p class="chart-dates">更新于 {{ chart.inventory_date }}</p>
+    <ul>{% for item in chart.stock_rows %}<li><div><span>{{ item.label }}</span><strong>{{ item.quantity }}片</strong></div><div class="stock-track" aria-hidden="true"><span class="stock-fill stock-{{ item.key }}" style="width:{{ item.width }}%"></span></div></li>{% endfor %}</ul>
+    <p class="chart-explain">这是现在的片数，不是所选日期的历史库存；不含洁具件数。能卖的砖已扣掉给客户留的数量。</p><a class="stock-detail no-print" href="{% url 'catalog' %}">看具体商品、仓库和色号 <span aria-hidden="true">›</span></a>
+  </section>
+  {% endif %}
+</div>

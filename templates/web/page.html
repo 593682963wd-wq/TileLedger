@@ -1,0 +1,128 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{{ title }} · TileLedger</title>
+  <link rel="stylesheet" href="{% static 'web/shop.css' %}">
+  <script src="{% static 'web/shop.js' %}" defer></script>
+</head>
+<body{% if is_dashboard %} class="dashboard-page"{% endif %}>
+{% if is_demo %}<div class="demo-banner">演示账本 · 仅含模拟数据</div>{% endif %}
+<header class="topbar">
+  <a class="brand" href="{% url 'dashboard' %}" aria-label="TileLedger 首页"><span class="brand-mark" aria-hidden="true"></span>TileLedger</a>
+  {% if username %}
+  <div class="identity">
+    {% if demo_auto_login %}<span class="demo-identity">免登录体验 · 模拟店主</span>
+    {% else %}<span>{{ username }} · {{ role_label }}</span><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="quiet" type="submit">退出</button></form>{% endif %}
+  </div>
+  {% endif %}
+</header>
+{% if store_choices|length > 1 %}
+<section class="store-bar no-print" aria-label="当前门店">
+  <div class="store-current"><span>当前门店</span><strong>{{ store_name }}</strong></div>
+  {% if store_choices|length > 1 %}
+  <form method="post" action="{% url 'store-switch' %}" class="store-switch">{% csrf_token %}
+    <label for="store-choice">选择门店</label><select id="store-choice" name="store_id">{% for store in store_choices %}<option value="{{ store.id }}"{% if store.is_current %} selected{% endif %}>{{ store.name }}</option>{% endfor %}</select><button class="secondary" type="submit">切换门店</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% if navigation %}<nav class="navigation" aria-label="页面导航">{% for item in navigation %}<a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}</nav>{% endif %}
+<div class="offline-banner" id="offline" hidden role="alert">现在断网了，先留在这页。恢复后查看保存结果，别重新记同一笔。</div>
+<main id="main">
+  <p class="print-brand">TileLedger</p>
+  <div class="page-heading">
+    <div class="heading-copy">{% if store_name %}<p class="eyebrow">{% if store_choices|length < 2 %}{{ store_name }} · {% endif %}{{ today|date:'Y年n月j日' }}</p>{% endif %}<h1>{{ title }}</h1>{% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}</div>
+    {% if customer_url %}<a class="primary no-print print-button" href="{{ customer_url }}">顾客对账单<span class="print-caption"> · 打印此页</span></a>{% elif printable %}<button class="secondary no-print print-button" type="button" data-print>打印此页</button>{% endif %}
+  </div>
+  {% if needs_review %}<p class="warning" role="status">空白账本待确认。核对期初库存、成本和记账规则后，按安装说明开启记账。</p>{% endif %}
+  {% if period_closed %}<div class="warning" role="status">这个月已封存，不能再往这个月记账。需要调整时请联系店主。</div>{% endif %}
+  {% if receipt_store_switch %}<section class="warning" role="status"><h2>这笔记录属于另一家店</h2><p>切换到 {{ receipt_store_switch.name }} 后，直接查看这笔保存结果。</p><form method="post" action="{% url 'store-switch' %}">{% csrf_token %}<input type="hidden" name="store_id" value="{{ receipt_store_switch.id }}"><input type="hidden" name="command_id" value="{{ receipt_store_switch.command_id }}"><button class="secondary" type="submit">切店并查看这笔记录</button></form></section>{% endif %}
+  {% if estimator %}{% include "web/estimate.html" %}{% endif %}
+  {% if login_form %}
+  <section class="login-panel">
+    <h2>门店进销存</h2><p>请输入本次安装生成的账号和密码。</p>
+    <form method="post">{% csrf_token %}{{ login_form.non_field_errors }}{% for field in login_form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}<button class="primary" type="submit">登录门店</button></form>
+  </section>
+  {% endif %}
+  {% if search %}<form method="get" class="search-form no-print"><label for="q">商品名称或型号</label><div><input id="q" name="q" value="{{ request.GET.q }}" placeholder="输入型号，例如 800 岩石纹"><button class="primary" type="submit">查货</button></div></form>{% endif %}
+  {% if missing_labels %}<p class="warning" role="status">还缺{{ missing_labels|join:"、" }}。{{ note }}</p>{% endif %}
+  {% if actions %}<div class="action-bar no-print">{% for action in actions %}<a href="{{ action.url }}" class="{% if forloop.first %}primary{% else %}secondary{% endif %}">{{ action.label }}</a>{% endfor %}</div>{% endif %}
+  {% if is_dashboard %}
+  <section class="workbench no-print" aria-label="需要处理的订单">
+    <a href="{% url 'orders' %}?status=to_ship"><span class="workbench-label">待发货 <strong>{{ workbench.dispatch_count }}<small>单</small></strong></span><span class="workbench-hint">{% if workbench.dispatch_count %}查看还没发出的货{% else %}暂时没有待发的货{% endif %}<b aria-hidden="true">›</b></span></a>
+    <a href="{% url 'orders' %}?status=to_collect"><span class="workbench-label">待收款 <strong>{{ workbench.receivable_count }}<small>单</small></strong></span><span class="workbench-hint">{% if workbench.receivable_count %}已卖出，还差 ¥{{ workbench.receivable_amount }}{% else %}已卖出的货款已收齐{% endif %}<b aria-hidden="true">›</b></span></a>
+  </section>
+  <section class="metrics dashboard-metrics" aria-label="已登记业务摘要">
+    {% for item in dashboard_metrics %}<div><a href="{{ item.url }}"><span>{{ item.label }}<i aria-hidden="true">↗</i></span><strong>{{ item.value }}</strong><small>{{ item.hint }}</small></a></div>{% endfor %}
+  </section>
+  <div class="dashboard-lower">
+  <section class="recent-panel" aria-label="近期订单">
+    <div class="section-heading"><h2>近期订单</h2><a href="{% url 'orders' %}">全部订单 <span aria-hidden="true">›</span></a></div>
+    {% for order in recent_orders %}
+    <a class="order-row" href="{{ order.url }}" aria-label="{{ order.title }} · {{ order.label }}"><div><strong>{{ order.title }}</strong><p>{{ order.body }}</p></div><span class="order-state">{{ order.status }}</span><span class="row-arrow" aria-hidden="true">›</span></a>
+    {% empty %}<p class="recent-empty">{{ empty_orders }}</p>{% endfor %}
+  </section>
+  {% if insights_chart %}{% include 'web/insights.html' with chart=insights_chart %}{% endif %}
+  </div>
+  {% endif %}
+  {% if date_filter %}<form method="get" class="date-filter no-print"><label>从哪天<input type="date" name="start" value="{{ start|date:'Y-m-d' }}" required></label><label>到哪天<input type="date" name="end" value="{{ end|date:'Y-m-d' }}" required></label><button class="secondary" type="submit">看这些天</button><div class="date-shortcuts"><a href="{% url 'reports' %}?days=7">最近7天</a><a href="{% url 'reports' %}?days=30">最近30天</a><a href="{% url 'reports' %}">这个月</a></div></form>{% endif %}
+  {% if report_snapshot %}<div class="report-state">{% if report_snapshot.locked %}<strong>这个月已封存</strong> · 保存时间 {{ report_snapshot.snapshot_at|default:"请核对原记录" }} · 数字保留为封存时的结果{% else %}<strong>{{ start|date:'Y-m-d' }} 至 {{ end|date:'Y-m-d' }}</strong> · 按已登记记录统计{% endif %}</div>{% endif %}
+  {% if metrics %}<section class="metrics" aria-label="当前业务数字">{% for item in metrics %}<div><span>{{ item.label }}</span><strong>{{ item.value }}</strong>{% if item.hint %}<small>{{ item.hint }}</small>{% endif %}</div>{% endfor %}</section>{% endif %}
+  {% if insights_chart and not is_dashboard %}{% include 'web/insights.html' with chart=insights_chart %}{% endif %}
+  {% if detail_metrics %}<details class="more-details{% if customer_url %} no-print{% endif %}"><summary>{{ detail_metrics_title|default:'看更多数字' }}</summary><section class="metrics detail-metrics" aria-label="计算明细">{% for item in detail_metrics %}<div><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div>{% endfor %}</section></details>{% endif %}
+  {% if tiles and not is_dashboard %}<section class="task-grid">{% for tile in tiles %}<article class="task"><h2>{{ tile.title }}</h2><p>{{ tile.body }}</p><a class="task-link" href="{{ tile.url }}">{{ tile.label }} <span aria-hidden="true">↗</span></a></article>{% endfor %}</section>{% endif %}
+  {% if command_form %}
+  <section class="form-panel">
+    <p class="form-intro">带 <span class="required">*</span> 的要填写。金额填元；瓷砖数量填总片数。</p>
+    <form method="post" id="command-form" data-command>
+      {% csrf_token %}{{ command_form.non_field_errors }}
+      {% for field in command_fields %}
+      {% if field.is_hidden %}{{ field }}{{ field.errors }}
+      {% else %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="required"> *</span>{% endif %}</label>{{ field }}{{ field.errors }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endif %}
+      {% endfor %}
+      {% if extra_fields %}<details class="extra-products"{% if extra_field_errors %} open{% endif %}><summary>再加一种或两种商品（可选）</summary><p>只买一种就不用填；加商品时，名称、数量、单价要一起填。</p><div class="extra-grid">{% for field in extra_fields %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endfor %}</div></details>{% endif %}
+      {% if command_form.packaging_data %}{{ command_form.packaging_data|json_script:"packaging-data" }}<div class="quantity-preview" id="quantity-preview" role="status">选好商品、填总片数后，就能看到是多少箱、多少平方米。</div>{% endif %}
+      <details class="command-trace"><summary>没看到保存结果时，点这里</summary><p>查询编号 {{ command_form.command_id.value }}。先查上次结果，别重新记一遍。</p>{% if command_form.lookup_url %}<a class="secondary" href="{{ command_form.lookup_url }}">查看上次保存结果</a>{% endif %}</details>
+      <div class="submit-row"><button class="primary" type="submit">保存</button><span>成功后会显示“已记好”</span></div>
+    </form>
+  </section>
+  {% endif %}
+  {% if order_filter %}
+  <section class="order-filters no-print" aria-label="查找订单">
+    <form method="get" class="search-form"><label for="order-q">找客户、手机号或订单号</label><input type="hidden" name="status" value="{{ order_filter.status }}"><div><input id="order-q" name="q" value="{{ order_filter.q }}" placeholder="客户名称或手机号后四位" type="search"><button class="primary" type="submit">找订单</button></div></form>
+    <nav class="filter-tabs" aria-label="按订单进度筛选">{% for tab in order_filter.tabs %}<a href="{{ tab.url }}"{% if tab.active %} aria-current="page"{% endif %}>{{ tab.label }} <span>{{ tab.count }}</span></a>{% endfor %}</nav>
+    <p class="filter-hint">{% if order_filter.limited %}共 {{ order_filter.total }} 单，先显示最近 {{ order_filter.shown }} 单；输入客户或单号可缩小范围。{% else %}找到 {{ order_filter.total }} 单。{% endif %} 待收款只算已经卖出的货；还没发货的订单，可在订单里记定金。</p>
+  </section>
+  {% endif %}
+  {% if records %}
+  <section class="records" aria-label="业务记录">
+    {% for record in records %}
+    <article class="record">
+      <div class="record-top"><div>{% if record.eyebrow %}<p class="eyebrow">{{ record.eyebrow }}</p>{% endif %}{% if record.customer_name %}<h2>{{ record.customer_name }}</h2><p class="order-number">{{ record.title }}</p>{% else %}<h2>{{ record.title }}</h2>{% endif %}<p>{{ record.body }}</p></div>{% if record.url %}<a class="secondary no-print" href="{{ record.url }}">{{ record.label }}</a>{% endif %}</div>
+      {% if record.progress or record.receivable %}<div class="order-progress">{% if record.progress %}<span>{{ record.progress }}</span>{% endif %}{% if record.receivable %}<strong>还差 {{ record.receivable }}</strong>{% endif %}</div>{% endif %}
+      {% if record.details %}<div class="record-details">{% for detail in record.details %}<div><h3>{{ detail.title }}</h3><strong class="quantity">{{ detail.quantity }}</strong><p>{{ detail.detail }}</p>{% if detail.actions %}<div class="inline-actions no-print">{% for action in detail.actions %}<a class="secondary" href="{{ action.url }}">{{ action.label }}</a>{% endfor %}</div>{% endif %}</div>{% endfor %}</div>{% endif %}
+      {% if record.actions %}<div class="inline-actions no-print">{% for action in record.actions %}<a class="secondary" href="{{ action.url }}">{{ action.label }}</a>{% endfor %}</div>{% endif %}
+    </article>
+    {% endfor %}
+  </section>
+  {% elif not estimator and not missing_labels and not command_form and not receipt and not receipt_store_switch and not login_form and not tiles and not metrics and not is_dashboard and not date_filter %}<section class="empty"><h2>{% if order_filter %}没有符合条件的订单{% else %}这里还没有记录{% endif %}</h2><p>{% if order_filter %}换个客户或单号查找，也可以清空搜索后点“全部”。{% elif search %}换个名称或型号再查，或者先添加商品。{% else %}先用上面的按钮记录业务，保存后就会显示在这里。{% endif %}</p></section>{% endif %}
+  {% if more_actions %}<details class="more-details no-print"><summary>更多操作</summary><div class="inline-actions">{% for action in more_actions %}<a class="secondary" href="{{ action.url }}">{{ action.label }}</a>{% endfor %}</div></details>{% endif %}
+  {% if receipt %}
+  <section class="receipt" id="receipt" role="status">
+    <span class="receipt-mark" aria-hidden="true">✓</span>
+    <div><p class="eyebrow">已保存{% if receipt.replayed %} · 这是上次的结果，没有重复记录{% endif %}</p><h2>已记好 · {{ receipt.action_label }}</h2>{% if receipt.number %}<p>单号 {{ receipt.number }}</p>{% endif %}{% if receipt.summary %}<p class="receipt-summary">{{ receipt.summary }}</p>{% endif %}<p>这笔记在 {{ receipt.business_date|date:'Y-m-d' }}。可以回到订单、库存或费用页查看。</p>
+      <details><summary>保存记录（查问题时用）</summary><dl><dt>查询编号</dt><dd>{{ receipt.command_id }}</dd>{% for key,value in receipt.fields.items %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}</dl></details>
+      {% if receipt.next_actions %}<div class="inline-actions">{% for action in receipt.next_actions %}<a class="primary" href="{{ action.url }}">下一步 · {{ action.label }}</a>{% endfor %}</div>{% endif %}<a class="secondary" href="{% url 'dashboard' %}">返回首页</a>
+    </div>
+  </section>
+  {% endif %}
+  {% if warnings %}<section class="warning{% if customer_url %} no-print{% endif %}" aria-label="需要核对的事">{% for warning in warnings %}<p>{{ warning }}</p>{% endfor %}</section>{% endif %}
+  {% if note and not missing_labels %}<aside class="note{% if customer_url %} no-print{% endif %}">{{ note }}</aside>{% endif %}
+  <footer>TileLedger <span>瓷砖进销存</span></footer>
+</main>
+</body>
+</html>

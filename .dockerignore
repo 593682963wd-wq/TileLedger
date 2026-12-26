@@ -1,0 +1,16 @@
+**
+!requirements.txt
+!manage.py
+!apps/
+!apps/**/*.py
+!config/
+!config/*.py
+!templates/
+!templates/web/
+!templates/web/*.html
+!static/
+!static/web/
+!static/web/*.js
+!static/web/*.css
+!docker/
+!docker/*.py

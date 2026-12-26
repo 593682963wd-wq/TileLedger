@@ -1,0 +1,28 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>顾客对账单 · {{ store }}</title>
+  <link rel="stylesheet" href="{% static 'web/shop.css' %}">
+  <script src="{% static 'web/shop.js' %}" defer></script>
+</head>
+<body>
+  <main class="ticket">
+    <nav class="no-print" aria-label="单据操作"><a class="secondary" href="{{ order_url }}">返回订单</a><button class="primary" type="button" data-print>打印此页</button></nav>
+    <article>
+      <header><p>{{ brand }} · {{ store }}</p><h1>顾客对账单</h1><span>{{ date|date:"Y年n月j日" }}　{{ number }}</span></header>
+      {% if is_demo %}<p class="demo-banner">模拟单据 · 不能作为收付款凭证</p>{% endif %}
+      <h2>{{ name }}<span>{{ status }}</span></h2>
+      {% for item in lines %}
+      <section><div><h3>{{ item.name }} · {{ item.sku }}</h3><p>{{ item.quantity }}　{{ item.rate }}{% if item.basis %}　{{ item.basis }}{% endif %}</p>{% if item.returned %}<p>已退回 {{ item.returned }}</p>{% endif %}</div><div class="ticket-net"><span>优惠后</span>¥{{ item.net }}</div></section>
+      {% endfor %}
+      <dl><dt>商品原价合计</dt><dd>¥{{ goods }}</dd><dt>整单优惠</dt><dd>− ¥{{ discount }}</dd><dt>配送服务费</dt><dd>+ ¥{{ service }}</dd><dt>原订单合计</dt><dd>¥{{ total }}</dd></dl>
+      <p>{% if cancelled %}此单已取消。{% endif %}金额按开单时的约定列示。退货、收款和退款请以相应记录为准。</p>
+      {% if address %}<address>{{ address }}</address>{% endif %}
+    </article>
+  </main>
+</body>
+</html>
